@@ -1,0 +1,276 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Resultado da análise de uma partida",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao", "job", "estado"],
+  "properties": {
+    "versao": { "const": 1 },
+    "job": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "estado": { "enum": ["pronto", "erro"] },
+    "erro": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codigo", "mensagem"],
+      "properties": {
+        "codigo": { "enum": ["print-ilegivel", "lances-invalidos", "imagem-indisponivel", "pedido-invalido", "motor", "outro"] },
+        "mensagem": { "type": "string", "minLength": 1, "maxLength": 600 }
+      }
+    },
+    "cor": { "$ref": "#/definitions/cor" },
+    "jogadores": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "brancas": { "type": "string", "maxLength": 60 },
+        "pretas": { "type": "string", "maxLength": 60 }
+      }
+    },
+    "abertura": { "type": "string", "maxLength": 100 },
+    "motor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nome", "origem", "profundidade", "movetime", "multipv"],
+      "properties": {
+        "nome": { "type": "string", "maxLength": 100 },
+        "origem": { "enum": ["nativo", "npm"] },
+        "profundidade": { "type": "integer", "minimum": 1 },
+        "movetime": { "type": "integer", "minimum": 1 },
+        "multipv": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "posicoes": {
+      "description": "Uma por posição, a começar na inicial (ply 0). Há sempre mais uma posição do que lances.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 700,
+      "items": { "$ref": "#/definitions/posicao" }
+    },
+    "lances": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 699,
+      "items": { "$ref": "#/definitions/lance" }
+    },
+    "momentos": {
+      "description": "Até 8 erros do jogador e até 2 boas jogadas, por ordem da partida.",
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/definitions/momento" }
+    },
+    "resumo": { "$ref": "#/definitions/resumo" }
+  },
+  "if": { "properties": { "estado": { "const": "pronto" } } },
+  "then": { "required": ["cor", "motor", "posicoes", "lances", "momentos", "resumo"] },
+  "else": { "required": ["erro"] },
+  "definitions": {
+    "cor": { "enum": ["brancas", "pretas"] },
+    "casa": { "type": "string", "pattern": "^[a-h][1-8]$" },
+    "san": { "type": "string", "pattern": "^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?)[+#]?$" },
+    "uci": { "type": "string", "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$" },
+    "percentagem": { "type": "number", "minimum": 0, "maximum": 100 },
+    "classificacao": { "enum": ["Melhor", "Bom", "Imprecisão", "Erro", "Erro grave", "Mate falhado"] },
+    "fase": { "enum": ["abertura", "meio-jogo", "final"] },
+    "tema": {
+      "enum": [
+        "peca-indefesa",
+        "ameaca-ignorada",
+        "tatica",
+        "mate",
+        "seguranca-do-rei",
+        "desenvolvimento",
+        "trocas",
+        "estrutura-de-peoes",
+        "atividade-das-pecas",
+        "calculo",
+        "finais",
+        "converter-vantagem",
+        "gestao-do-tempo"
+      ]
+    },
+    "avaliacao": {
+      "description": "Sempre do lado das brancas. cp = centésimos de peão; mate = lances até ao mate (0 = mate no tabuleiro, com vencedor).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo", "valor"],
+      "properties": {
+        "tipo": { "enum": ["cp", "mate"] },
+        "valor": { "type": "integer" },
+        "vencedor": { "$ref": "#/definitions/cor" }
+      }
+    },
+    "jogada": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["san", "uci"],
+      "properties": {
+        "san": { "$ref": "#/definitions/san" },
+        "uci": { "$ref": "#/definitions/uci" }
+      }
+    },
+    "linha": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["san", "uci"],
+      "properties": {
+        "san": { "type": "array", "maxItems": 6, "items": { "$ref": "#/definitions/san" } },
+        "uci": { "type": "array", "maxItems": 6, "items": { "$ref": "#/definitions/uci" } }
+      }
+    },
+    "posicao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ply", "fen", "avaliacao", "win_brancas", "melhor", "linha", "segunda", "profundidade"],
+      "properties": {
+        "ply": { "type": "integer", "minimum": 0 },
+        "fen": {
+          "type": "string",
+          "pattern": "^([1-8pnbrqkPNBRQK]{1,8}/){7}[1-8pnbrqkPNBRQK]{1,8} [wb] (-|[KQkqA-Ha-h]{1,4}) (-|[a-h][36]) \\d+ \\d+$"
+        },
+        "avaliacao": { "$ref": "#/definitions/avaliacao" },
+        "win_brancas": { "$ref": "#/definitions/percentagem" },
+        "melhor": { "anyOf": [{ "type": "null" }, { "$ref": "#/definitions/jogada" }] },
+        "linha": { "$ref": "#/definitions/linha" },
+        "segunda": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["avaliacao", "melhor", "linha"],
+              "properties": {
+                "avaliacao": { "$ref": "#/definitions/avaliacao" },
+                "melhor": { "$ref": "#/definitions/jogada" },
+                "linha": { "$ref": "#/definitions/linha" }
+              }
+            }
+          ]
+        },
+        "profundidade": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "lance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ply", "numero", "cor", "san", "uci", "do_jogador", "fase", "classificacao", "queda"],
+      "properties": {
+        "ply": { "type": "integer", "minimum": 1 },
+        "numero": { "type": "integer", "minimum": 1 },
+        "cor": { "$ref": "#/definitions/cor" },
+        "san": { "$ref": "#/definitions/san" },
+        "uci": { "$ref": "#/definitions/uci" },
+        "do_jogador": { "type": "boolean" },
+        "fase": { "$ref": "#/definitions/fase" },
+        "classificacao": { "$ref": "#/definitions/classificacao" },
+        "queda": { "description": "Queda de win% do lado de quem jogou.", "$ref": "#/definitions/percentagem" }
+      }
+    },
+    "momento": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ply", "tipo", "titulo", "o_que_aconteceu", "melhor_jogada", "a_reter", "tema", "setas", "casas"],
+      "properties": {
+        "ply": { "type": "integer", "minimum": 1 },
+        "tipo": { "enum": ["erro", "boa"] },
+        "titulo": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "o_que_aconteceu": { "type": "string", "minLength": 10, "maxLength": 700 },
+        "melhor_jogada": { "type": "string", "minLength": 10, "maxLength": 700 },
+        "a_reter": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "tema": { "$ref": "#/definitions/tema" },
+        "setas": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["de", "para", "cor"],
+            "properties": {
+              "de": { "$ref": "#/definitions/casa" },
+              "para": { "$ref": "#/definitions/casa" },
+              "cor": { "enum": ["vermelha", "verde", "amarela"] }
+            }
+          }
+        },
+        "casas": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["casa", "cor"],
+            "properties": {
+              "casa": { "$ref": "#/definitions/casa" },
+              "cor": { "enum": ["vermelha", "verde", "amarela"] }
+            }
+          }
+        }
+      }
+    },
+    "resumo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["texto", "precisao", "contagem", "fase_critica", "licoes"],
+      "properties": {
+        "texto": { "type": "string", "minLength": 20, "maxLength": 1200 },
+        "ponto_forte": { "type": "string", "maxLength": 400 },
+        "precisao": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["brancas", "pretas"],
+          "properties": {
+            "brancas": { "anyOf": [{ "type": "null" }, { "$ref": "#/definitions/percentagem" }] },
+            "pretas": { "anyOf": [{ "type": "null" }, { "$ref": "#/definitions/percentagem" }] }
+          }
+        },
+        "contagem": {
+          "description": "Lances do jogador por classificação.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Melhor", "Bom", "Imprecisão", "Erro", "Erro grave", "Mate falhado"],
+          "properties": {
+            "Melhor": { "type": "integer", "minimum": 0 },
+            "Bom": { "type": "integer", "minimum": 0 },
+            "Imprecisão": { "type": "integer", "minimum": 0 },
+            "Erro": { "type": "integer", "minimum": 0 },
+            "Erro grave": { "type": "integer", "minimum": 0 },
+            "Mate falhado": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "fase_critica": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fase", "queda", "por_fase"],
+          "properties": {
+            "fase": { "anyOf": [{ "type": "null" }, { "$ref": "#/definitions/fase" }] },
+            "queda": { "type": "number", "minimum": 0 },
+            "por_fase": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["abertura", "meio-jogo", "final"],
+              "properties": {
+                "abertura": { "type": "number", "minimum": 0 },
+                "meio-jogo": { "type": "number", "minimum": 0 },
+                "final": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        },
+        "licoes": {
+          "description": "As 1 a 3 lições mais importantes desta partida. O tema permite contar repetições entre partidas.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tema", "texto"],
+            "properties": {
+              "tema": { "$ref": "#/definitions/tema" },
+              "texto": { "type": "string", "minLength": 10, "maxLength": 300 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
